@@ -13,7 +13,7 @@ import tempfile
 import lnmmeshio
 import meshio
 
-from . import laplace, mesh, run_gmsh, utils
+from . import fibers, laplace, mesh, run_gmsh, utils
 from .adapt import lin_to_quad
 from .filter import (
     filter_by_block_ids,
