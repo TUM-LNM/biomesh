@@ -148,7 +148,7 @@ def test_cell_stiffness_tet():
     np.testing.assert_allclose(ele_stiffness, cell_stiffness_ref, rtol=1e-5)
 
 
-@pytest.mark.parametrize("shape", ["hex", "tet", "tet10"])
+@pytest.mark.parametrize("shape", ["hex", "hex27", "tet", "tet10"])
 def test_solve_laplace(shape):
     """Tests solving the Laplace equation on various meshes of different cell
     type."""
@@ -171,7 +171,7 @@ def test_solve_laplace(shape):
     np.testing.assert_allclose(result, result_ref, rtol=1e-5)
 
 
-@pytest.mark.parametrize("shape", ["hex", "tet", "tet10"])
+@pytest.mark.parametrize("shape", ["hex", "hex27", "tet", "tet10"])
 def test_solve_onezero(shape):
     """Test the dummy Laplace solver with onezero boundary conditions."""
     _my_script_dir = pathlib.Path(__file__).parent

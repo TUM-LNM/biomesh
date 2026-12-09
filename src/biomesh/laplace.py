@@ -13,6 +13,7 @@ from . import fe
 
 _OPTIMAL_NUMBER_OF_INTEGRATION_POINTS = {
     "hexahedron": 8,
+    "hexahedron27": 27,
     "tetra": 4,
     "tetra10": 4,
 }

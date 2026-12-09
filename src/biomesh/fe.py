@@ -21,6 +21,8 @@ def _create_symfem_element(cell_type: str) -> symfem.finite_element.FiniteElemen
         return symfem.create_element("tetrahedron", "Lagrange", 2)
     elif cell_type == "hexahedron":
         return symfem.create_element("hexahedron", "Lagrange", 1)
+    elif cell_type == "hexahedron27":
+        return symfem.create_element("hexahedron", "Lagrange", 2)
 
     raise ValueError(f"Unsupported cell type: {cell_type}")
 
@@ -30,6 +32,9 @@ _SYMFEM_NODE_REORDERING = {
     "tetra": [0, 1, 2, 3],
     "tetra10": [0, 1, 2, 3, 9, 6, 8, 7, 5, 4],
     "hexahedron": [0, 1, 3, 2, 4, 5, 7, 6],
+    "hexahedron27": [0, 1, 3, 2, 4, 5, 7, 6]
+    + [8, 11, 13, 9, 16, 18, 19, 17, 10, 12, 15, 14]
+    + [22, 23, 21, 24, 20, 25, 26],
 }
 
 # this variables stores the analytical first_derivatives of different cell types
@@ -43,6 +48,7 @@ def ref_coords(cell_type: str) -> np.ndarray:
         cell_type:
             The type of the cell. Supported values are:
             - "hexahedron": 8-node hexahedral element (cube).
+            - "hexahedron27": 27-node triquadratic hexahedral element.
             - "tetra": 4-node tetrahedral element.
             - "tetra10": 10-node quadratic tetrahedral element.
 
@@ -72,7 +78,7 @@ def int_points_weights(
         num_points:
             The number of integration points to use.
             Supported values:
-            - For "hexahedron": 1 or 8
+            - For "hexahedron": 1, 8 or 27
             - For "tetra": 1 or 4
 
     Returns:
@@ -121,6 +127,51 @@ def int_points_weights(
                 / 2
                 + 0.5
             ), np.array([1.0 / 8] * 8)
+        elif num_points == 27:
+            xi = math.sqrt(3.0 / 5.0)
+
+            return (
+                np.array(
+                    [
+                        [-1, -1, -1],
+                        [-1, -1, 0],
+                        [-1, -1, 1],
+                        [-1, 0, -1],
+                        [-1, 0, 0],
+                        [-1, 0, 1],
+                        [-1, 1, -1],
+                        [-1, 1, 0],
+                        [-1, 1, 1],
+                        [0, -1, -1],
+                        [0, -1, 0],
+                        [0, -1, 1],
+                        [0, 0, -1],
+                        [0, 0, 0],
+                        [0, 0, 1],
+                        [0, 1, -1],
+                        [0, 1, 0],
+                        [0, 1, 1],
+                        [1, -1, -1],
+                        [1, -1, 0],
+                        [1, -1, 1],
+                        [1, 0, -1],
+                        [1, 0, 0],
+                        [1, 0, 1],
+                        [1, 1, -1],
+                        [1, 1, 0],
+                        [1, 1, 1],
+                    ]
+                )
+                * xi
+                / 2
+                + 0.5
+            ), np.array(
+                # product of the 1D weights 5/18 (outer) and 8/18 (middle), one line
+                # per 9 points above
+                [125, 200, 125, 200, 320, 200, 125, 200, 125]
+                + [200, 320, 200, 320, 512, 320, 200, 320, 200]
+                + [125, 200, 125, 200, 320, 200, 125, 200, 125]
+            ) / 5832
 
     elif cell_type.startswith("tetra"):
         if num_points == 1:
@@ -154,22 +205,28 @@ def shape_functions(cell_type: str, xi: np.ndarray) -> np.ndarray:
         cell_type:
             The type of finite element cell. Supported values are:
             - "hexahedron": 8-node trilinear hexahedral element
+            - "hexahedron27": 27-node triquadratic hexahedral element
             - "tetra": 4-node linear tetrahedral element
+            - "tetra10": 10-node quadratic tetrahedral element
         xi:
             The local coordinates at which to evaluate the shape functions.
-            For "hexahedron", xi should be a 3-element array (xi, eta, zeta) with values in [-1, 1].
-            For "tetra", xi should be a 3-element array (xi, eta, zeta) with values in [0, 1] and xi[0] + xi[1] + xi[2] <= 1.
+            For "hexahedron" and "hexahedron27", xi should be a 3-element array (xi, eta, zeta) with values in [0, 1].
+            For "tetra" and "tetra10", xi should be a 3-element array (xi, eta, zeta) with values in [0, 1] and xi[0] + xi[1] + xi[2] <= 1.
 
     Returns:
         The values of the shape functions at the given local coordinates.
         - For "hexahedron": array of shape (8,)
+        - For "hexahedron27": array of shape (27,)
         - For "tetra": array of shape (4,)
+        - For "tetra10": array of shape (10,)
 
     Raises:
         ValueError: If the provided cell_type is not supported.
     """
     element = _create_symfem_element(cell_type)
-    return element.tabulate_basis_float([xi])[_SYMFEM_NODE_REORDERING[cell_type]]
+    return np.array(element.tabulate_basis_float([xi]), dtype=float)[
+        0, _SYMFEM_NODE_REORDERING[cell_type]
+    ]
 
 
 def shape_function_first_derivatives(cell_type: str, xi: np.ndarray) -> np.ndarray:
@@ -180,6 +237,7 @@ def shape_function_first_derivatives(cell_type: str, xi: np.ndarray) -> np.ndarr
         cell_type:
             The type of finite element cell. Supported values are:
                 - "hexahedron": 8-node trilinear hexahedral element
+                - "hexahedron27": 27-node triquadratic hexahedral element
                 - "tetra": 4-node linear tetrahedral element
                 - "tetra10": 10-node quadratic tetrahedral element
         xi:
@@ -250,3 +308,37 @@ def grad(mesh: meshio.Mesh, phi: np.ndarray) -> np.ndarray:
             averaged_gradients[node_id] = np.mean(gradients, axis=0)
 
     return averaged_gradients
+
+
+def value_and_grad_at_centroids(
+    mesh: meshio.Mesh, phi: np.ndarray
+) -> tuple[np.ndarray, np.ndarray]:
+    """Evaluates a scalar field phi defined at the nodes of the mesh and its
+    gradient at the centroid of every cell.
+
+    For linear tetrahedra, this is the mean of the four nodal values and the
+    (constant) element gradient.
+
+    Args:
+        mesh: The input mesh.
+        phi: The scalar field defined at the nodes of the mesh.
+
+    Returns:
+        The values (n_cells,) and gradients (n_cells, 3) at the cell centroids,
+        for the cells of all cell blocks in order.
+    """
+    values, gradients = [], []
+
+    for cell_block in mesh.cells:
+        xi = ref_coords(cell_block.type).mean(axis=0)
+        N = shape_functions(cell_block.type, xi)
+        deriv = shape_function_first_derivatives(cell_block.type, xi)
+
+        J = np.einsum("na,cnb->cab", deriv, mesh.points[cell_block.data])
+        deriv_x = np.einsum("na,cba->cnb", deriv, np.linalg.inv(J))
+
+        phi_cells = phi[cell_block.data]
+        values.append(phi_cells @ N)
+        gradients.append(np.einsum("cn,cnb->cb", phi_cells, deriv_x))
+
+    return np.concatenate(values), np.concatenate(gradients)

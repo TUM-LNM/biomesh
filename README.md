@@ -105,6 +105,32 @@ phi = biomesh.solve_onezero(mesh, np.array([2, 4]), np.array([0, 1]))
 
 The result `phi` is the solution vector of the Laplace problem.
 
+### Rule-based fiber orientation (LDRB)
+
+`biomesh.fibers.ldrb` computes fiber frames of a biventricular mesh with the Laplace-Dirichlet
+rule-based algorithm. `method="bayer-et-al"` is the original algorithm of
+[Bayer et al. (2012)](https://doi.org/10.1007/s10439-012-0593-5). `method="kovacheva-et-al"`
+(default) is the adapted variant of [Kovacheva et al. (2021)](https://doi.org/10.1186/s12938-021-00900-9)
+([KIT-IBT/LDRB_Fibers](https://github.com/KIT-IBT/LDRB_Fibers)): for helix angles with
+`alpha_endo - alpha_epi > 90°` (e.g. ±60°), the original algorithm makes the fiber direction jump
+inside the free walls, the adapted one does not and has a linear helix angle profile.
+
+```python
+frames, fields = biomesh.fibers.ldrb(
+    mesh,  # volume cells only
+    epi=epi_nodes,
+    endo_lv=lv_nodes,
+    endo_rv=rv_nodes,
+    base=base_nodes,  # apicobasal field = 1
+    apex=apex_nodes,  # apicobasal field = 0
+    alpha_endo=60.0,
+    alpha_epi=-60.0,
+    method="kovacheva-et-al", # or "bayer-et-al"
+    location="nodes",  # or "elements" (one frame per cell, at its centroid)
+)
+fiber = frames[:, :, 0]
+```
+
 ### Finite Element Utilities
 
 `biomesh.fe` provides helper functions for finite element analysis. For example, compute the nodal
@@ -112,4 +138,7 @@ averaged gradient of a scalar field:
 
 ```python
 grad_phi = biomesh.fe.grad(mesh, phi)
+
+# value and gradient at the centroids of the cells, possibly used for elementwise fibers
+phi_cells, grad_phi_cells = biomesh.fe.value_and_grad_at_centroids(mesh, phi)
 ```
